@@ -3,7 +3,7 @@
 This repository now includes a daily production workflow targeting:
 - **3 long-form videos per day**, each 8–12 minutes, 16:9.
 - **3 YouTube Shorts per day**, 9:16.
-- **21 total uploads per week**. Ten of the weekly Shorts form a connected 10-part Roanoke mystery series; the remaining 11 Shorts are standalone stories.
+- **42 total videos per week** (21 long-form + 21 Shorts). Ten of the weekly Shorts form a connected 10-part Roanoke mystery series; the remaining 11 Shorts are standalone stories.
 - US Eastern publishing slots: long-form at 10 AM, 1 PM and 6 PM; Shorts at 12 PM, 5 PM and 8 PM.
 
 The channel niche is documented American history, lesser-known historical events, and evidence-based historical mysteries. Scripts are English-language and aimed at a US audience.

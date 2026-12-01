@@ -1,19 +1,25 @@
-# Mystery Ledger — weekly video automation
+# Mystery Ledger — daily video automation
 
-This repository generates a weekly package for the English-language **Mystery Ledger** YouTube channel:
-- **1 long-form video** (target 8–12 minutes, 16:9 landscape)
-- **3 independent YouTube Shorts** (vertical 9:16, each a different documented historical story)
+This repository now includes a daily production workflow targeting:
+- **3 long-form videos per day**, each 8–12 minutes, 16:9.
+- **3 YouTube Shorts per day**, 9:16.
+- **21 total uploads per week**. Ten of the weekly Shorts form a connected 10-part Roanoke mystery series; the remaining 11 Shorts are standalone stories.
+- US Eastern publishing slots: long-form at 10 AM, 1 PM and 6 PM; Shorts at 12 PM, 5 PM and 8 PM.
 
-The niche remains documented American history, lesser-known historical events, and evidence-based historical mysteries. The long-form story and three Shorts are generated as separate story ideas; the Shorts are not clips cut from the long video.
+The channel niche is documented American history, lesser-known historical events, and evidence-based historical mysteries. Scripts are English-language and aimed at a US audience.
 
-## What the workflow does
+## What the daily workflow does
 
-1. Gemini creates the four story scripts, titles, descriptions, visual search phrases, and suggested research sources.
-2. gTTS creates English narration for every scene.
-3. Wikimedia Commons is searched for scene-matched images. If no suitable image is found, the renderer creates a designed fallback background.
-4. Pillow builds the visual scenes and FFmpeg renders the 16:9 long video and three 9:16 Shorts.
-5. The workflow uploads all four videos to YouTube with **PRIVATE** visibility.
-6. GitHub Actions stores the MP4s, content package, upload details, and image attribution metadata as a downloadable artifact for 14 days.
+1. Gemini generates three distinct long-form scripts and three Shorts scripts for the day. Long-form scripts target 18 scenes of 65–85 spoken words; Shorts target six concise scenes.
+2. The ten-episode Roanoke series is distributed over the week, with standalone Shorts filling the remaining daily slots.
+3. gTTS creates narration. Wikimedia Commons is searched for scene-matched archival imagery, with attribution metadata saved.
+4. Pillow builds scene cards and FFmpeg applies slow Ken Burns camera movement to add motion to archival stills.
+5. The workflow uploads six videos and sets a future `publishAt` time. YouTube keeps scheduled videos private until the scheduled release time, then makes them public.
+6. The workflow saves videos, scripts, source suggestions, upload details and image-credit metadata as an artifact for 14 days.
+
+## Important visual limitation
+
+The current renderer creates **cinematic 2.5D motion from still images** (slow zoom/pan and scene cards). It is **not genuine 3D animation**. Full 3D scenes require a separate Blender/3D-rendering pipeline and significantly more compute.
 
 ## Required GitHub Actions secrets
 
@@ -22,22 +28,29 @@ In **Repository Settings → Secrets and variables → Actions**, configure:
 - `GEMINI_API_KEY` — Google Gemini API key.
 - `YOUTUBE_TOKEN_JSON` — OAuth user token JSON for the YouTube channel, with the `youtube.upload` scope.
 
-The token must include a refresh token for unattended runs. Re-authorize it if the refresh token is missing, revoked, or expired. Never commit API keys, OAuth tokens, or client secrets to this repository.
+The token must include a refresh token for unattended runs. Re-authorize it if the refresh token is missing, revoked, or expired. Never commit API keys, OAuth tokens, or client secrets.
 
 ## Run it
 
 1. Enable GitHub Actions for the repository.
-2. Open **Actions → Mystery Ledger Weekly Video Package**.
-3. Select **Run workflow** to start a manual run, or let the Sunday schedule trigger it.
-4. Open the completed run and download the `mystery-ledger-weekly-package` artifact.
-5. Review all four private YouTube uploads, scripts, suggested sources, and image credits before changing visibility to Public or scheduling publication.
+2. Open **Actions → Mystery Ledger Daily Production**.
+3. Select **Run workflow** for a manual run, or let the daily schedule trigger it.
+4. Download the `mystery-ledger-daily-package` artifact from the completed run.
+5. Review historical claims, sources and image licenses. The videos are scheduled public automatically; cancel or change the scheduled publish time if editorial review is not complete.
 
-## Important editorial and technical notes
+The workflow starts at 09:00 UTC. GitHub scheduled workflows are best-effort and may be delayed. Publishing slots are calculated in the `America/New_York` timezone, including daylight-saving changes. If the workflow starts too late to meet a slot, that slot is moved to the next day.
 
-- All uploads are intentionally **PRIVATE**. This automation does not make videos public.
-- Gemini-generated source suggestions are not independently verified. Fact-check every historical claim against primary sources or reputable historical institutions before publication.
-- Wikimedia Commons file metadata is saved under each video folder in `IMAGE-CREDITS.json`. Verify the specific file's license and attribution requirements before publication; not every Commons file has identical terms.
-- gTTS, Gemini model availability, API quotas, YouTube upload quotas, and GitHub Actions availability can change.
-- Rendering four videos can take a while. The workflow timeout is 120 minutes; unusually long renders or API failures may still require a rerun.
-- The scheduled workflow is best-effort, not guaranteed. Check the Actions run history.
+## Monetization, policy and reliability notes
+
+- **No workflow can guarantee virality, subscribers, views, revenue, or fast monetization.** Track click-through rate, first-30-second retention, average view duration, returning viewers, subscribers gained, likes and comments in YouTube Analytics and adjust topics/packaging from actual audience response.
+- High volume alone does not help monetization. Every upload must provide original narration, substantive research, distinct storytelling and meaningful editorial value. Repetitive, mass-produced or low-value templated videos can fail YouTube monetization review.
+- Gemini's suggested sources are leads, not verified citations. Fact-check every claim against primary sources or reputable historical institutions before publication.
+- Wikimedia Commons file metadata is saved in each video's `IMAGE-CREDITS.json`. Verify each file's license and attribution requirements; Commons files do not all share the same license.
+- The current pipeline does not add YouTube Shopping product tags. Product tagging depends on channel/country eligibility and YouTube Shopping access; affiliate links require approved programs and clear disclosures.
+- Three 8–12 minute videos plus three Shorts daily is a substantial workload. GitHub Actions execution limits, Gemini quotas, YouTube upload quotas, network failures and rendering time can prevent a batch from completing. Check run logs and artifacts every day.
+- YouTube scheduled uploads remain private until their publish time. This workflow schedules public release; it does not wait for a human approval step.
 - Generated files are saved under `output/<run timestamp>/` and retained as workflow artifacts for 14 days.
+
+## Existing weekly entry point
+
+`main.py` and `content_pipeline.py` are retained for the earlier weekly package/manual workflow. The daily GitHub Actions schedule runs `daily_batch.py`.

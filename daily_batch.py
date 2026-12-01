@@ -94,43 +94,68 @@ Return ONLY valid JSON with this exact shape:
  "standalone_shorts":[{{"title":"","description":"","scenes":[],"visual_queries":[],"sources_to_verify":[]}}]
 }}
 """
-    for attempt in range(1, 5):
-        try:
-            response = client.models.generate_content(
-                model=MODEL,
-                contents=prompt,
-                config=types.GenerateContentConfig(
-                    response_mime_type="application/json",
-                    temperature=0.55,
-                    max_output_tokens=30000,
-                ),
-            )
-            if not response.text:
-                raise ValueError("Gemini returned an empty response.")
-            data = json.loads(response.text)
-            if len(data["long_forms"]) != 3:
-                raise ValueError("Expected exactly three long-form scripts.")
-            if len(data["series_episodes"]) != len(episode_numbers):
-                raise ValueError("Incorrect number of connected-series episodes.")
-            if len(data["standalone_shorts"]) != standalone_count:
-                raise ValueError("Incorrect number of standalone Shorts.")
-            for item in data["long_forms"]:
-                if len(item["scenes"]) != 18 or len(item["visual_queries"]) != 18:
-                    raise ValueError("Each long-form needs 18 scenes and visual queries.")
-            for item in data["series_episodes"] + data["standalone_shorts"]:
-                if len(item["scenes"]) != 6 or len(item["visual_queries"]) != 6:
-                    raise ValueError("Each Short needs six scenes and visual queries.")
-            actual_eps = sorted(x["episode_number"] for x in data["series_episodes"])
-            if actual_eps != sorted(episode_numbers):
-                raise ValueError("Series episode numbers do not match today's schedule.")
-            return data
-        except errors.APIError as exc:
-            if getattr(exc, "code", None) not in (429, 500, 502, 503, 504) or attempt == 4:
-                raise
-            delay = 10 * (2 ** (attempt - 1))
-            print(f"Temporary Gemini API error; retrying in {delay}s")
-            time.sleep(delay)
-    raise RuntimeError("Daily package generation failed.")
+    # Try the configured primary model, then lighter/alternate supported models.
+    fallback_models = [
+        name.strip() for name in os.environ.get(
+            "GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite,gemini-3.7-flash"
+        ).split(",") if name.strip()
+    ]
+    model_candidates = list(dict.fromkeys([MODEL] + fallback_models))
+    last_error = None
+
+    for model_name in model_candidates:
+        for attempt in range(1, 4):
+            try:
+                print(f"Generating daily package with {model_name} (attempt {attempt}/3)")
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        temperature=0.55,
+                        max_output_tokens=30000,
+                    ),
+                )
+                if not response.text:
+                    raise ValueError("Gemini returned an empty response.")
+                data = json.loads(response.text)
+                if len(data["long_forms"]) != 3:
+                    raise ValueError("Expected exactly three long-form scripts.")
+                if len(data["series_episodes"]) != len(episode_numbers):
+                    raise ValueError("Incorrect number of connected-series episodes.")
+                if len(data["standalone_shorts"]) != standalone_count:
+                    raise ValueError("Incorrect number of standalone Shorts.")
+                for item in data["long_forms"]:
+                    if len(item["scenes"]) != 18 or len(item["visual_queries"]) != 18:
+                        raise ValueError("Each long-form needs 18 scenes and visual queries.")
+                for item in data["series_episodes"] + data["standalone_shorts"]:
+                    if len(item["scenes"]) != 6 or len(item["visual_queries"]) != 6:
+                        raise ValueError("Each Short needs six scenes and visual queries.")
+                actual_eps = sorted(x["episode_number"] for x in data["series_episodes"])
+                if actual_eps != sorted(episode_numbers):
+                    raise ValueError("Series episode numbers do not match today's schedule.")
+                print(f"Daily package generated successfully using {model_name}")
+                return data
+            except errors.APIError as exc:
+                last_error = exc
+                code = getattr(exc, "code", None)
+                if code not in (429, 500, 502, 503, 504):
+                    raise
+                if attempt < 3:
+                    delay = 15 * (2 ** (attempt - 1))
+                    print(
+                        f"{model_name} returned retryable API error {code}; "
+                        f"retrying in {delay}s"
+                    )
+                    time.sleep(delay)
+                else:
+                    print(f"{model_name} unavailable after 3 attempts; trying next model.")
+
+    raise RuntimeError(
+        "All configured Gemini models failed after retries. "
+        "Check Google AI Studio model access/quota and try again. "
+        f"Last API error: {last_error}"
+    )
 
 
 def render_motion_video(item, folder, is_short):

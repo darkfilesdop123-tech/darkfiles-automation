@@ -257,8 +257,10 @@ def main():
     for (kind, hour), (item_kind, item) in zip(PUBLISH_SLOTS, items):
         if kind != item_kind:
             raise RuntimeError("Internal publishing slot/type mismatch.")
-        publish_at = now_et.replace(hour=hour, minute=0, second=0, microsecond=0)
-        if publish_at <= now_et + timedelta(minutes=30):
+        # Re-check the clock immediately before each upload because rendering is sequential.
+        current_et = datetime.now(ET)
+        publish_at = current_et.replace(hour=hour, minute=0, second=0, microsecond=0)
+        if publish_at <= current_et + timedelta(minutes=30):
             publish_at += timedelta(days=1)
         folder_name = f"{kind}-{len([x for x in uploads if x['kind'] == kind]) + 1}"
         video_path = render_motion_video(item, run_folder / folder_name, kind == "short")

@@ -242,16 +242,21 @@ def main():
     shorts = package["series_episodes"] + package["standalone_shorts"]
     # Deterministic publishing order: series episodes first, then standalone Shorts.
     shorts.sort(key=lambda x: (0, x["episode_number"]) if "episode_number" in x else (1, x["title"]))
-    items = []
-    for item in package["long_forms"]:
-        items.append(("long", item))
-    for item in shorts:
-        items.append(("short", item))
-    if len(items) != 6:
-        raise RuntimeError("Daily package must contain exactly six videos.")
+    if len(package["long_forms"]) != 3 or len(shorts) != 3:
+        raise RuntimeError("Daily package must contain exactly three long videos and three Shorts.")
+    items = [
+        ("long", package["long_forms"][0]),
+        ("short", shorts[0]),
+        ("long", package["long_forms"][1]),
+        ("short", shorts[1]),
+        ("long", package["long_forms"][2]),
+        ("short", shorts[2]),
+    ]
 
     uploads = []
     for (kind, hour), (item_kind, item) in zip(PUBLISH_SLOTS, items):
+        if kind != item_kind:
+            raise RuntimeError("Internal publishing slot/type mismatch.")
         publish_at = now_et.replace(hour=hour, minute=0, second=0, microsecond=0)
         if publish_at <= now_et + timedelta(minutes=30):
             publish_at += timedelta(days=1)

@@ -23,7 +23,7 @@ from gtts import gTTS
 from content_pipeline import commons_image, make_frame, run
 
 ROOT = Path("output")
-MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash")
 ET = ZoneInfo("America/New_York")
 LONG_SIZE = (1920, 1080)
 SHORT_SIZE = (1080, 1920)
@@ -154,7 +154,6 @@ def render_motion_video(item, folder, is_short):
         make_frame(photo, narration, index, len(item["scenes"]), frame, size, is_short)
         segment = folder / f"segment-{index:02d}.mp4"
         w, h = size
-        # Ken Burns zoom/pan adds motion to archival stills; this is 2.5D, not true 3D.
         vf = (
             f"zoompan=z='min(zoom+0.00022,1.08)':"
             f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
@@ -240,7 +239,6 @@ def main():
     (run_folder / "content-package.json").write_text(json.dumps(package, indent=2), encoding="utf-8")
 
     shorts = package["series_episodes"] + package["standalone_shorts"]
-    # Deterministic publishing order: series episodes first, then standalone Shorts.
     shorts.sort(key=lambda x: (0, x["episode_number"]) if "episode_number" in x else (1, x["title"]))
     if len(package["long_forms"]) != 3 or len(shorts) != 3:
         raise RuntimeError("Daily package must contain exactly three long videos and three Shorts.")
@@ -259,7 +257,6 @@ def main():
             raise RuntimeError("Internal publishing slot/type mismatch.")
         folder_name = f"{kind}-{len([x for x in uploads if x['kind'] == kind]) + 1}"
         video_path = render_motion_video(item, run_folder / folder_name, kind == "short")
-        # Calculate after rendering so the scheduled timestamp cannot expire during a long render.
         current_et = datetime.now(ET)
         publish_at = current_et.replace(hour=hour, minute=0, second=0, microsecond=0)
         if publish_at <= current_et + timedelta(minutes=30):

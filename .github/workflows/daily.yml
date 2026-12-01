@@ -1,18 +1,18 @@
-name: Mystery Ledger Weekly Video Package
+name: Mystery Ledger Daily Production
 
 on:
   workflow_dispatch:
   schedule:
-    # Weekly on Sunday at 14:00 UTC. GitHub Actions schedules are best-effort.
-    - cron: "0 14 * * 0"
+    # Start early US Eastern time; GitHub schedule execution is best-effort.
+    - cron: "0 9 * * *"
 
 permissions:
   contents: read
 
 jobs:
-  generate-and-upload:
+  generate-and-schedule:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 360
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -30,17 +30,17 @@ jobs:
       - name: Install Python packages
         run: pip install -r requirements.txt
 
-      - name: Generate one long-form video and three Shorts
+      - name: Generate three long-form videos and three Shorts
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
-          GEMINI_MODEL: gemini-3.5-flash-lite
-        run: python main.py
+          GEMINI_MODEL: gemini-2.5-flash
+        run: python daily_batch.py
 
-      - name: Save videos, scripts, and image credits
+      - name: Save daily videos, scripts, sources, and image credits
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: mystery-ledger-weekly-package
+          name: mystery-ledger-daily-package
           path: output/
           retention-days: 14

@@ -1,6 +1,6 @@
-"""Daily Mystery Ledger production: three long videos and three Shorts.
+"""Daily Mystery Ledger production: one long-form video and two Shorts per day.
 
-Visual treatment is cinematic 2.5D/Ken Burns motion over archival imagery, not full 3D.
+Visual treatment is cinematic 2.5D/Ken Burns motion over archival imagery, not genuine 3D.
 Scheduled uploads are private until their publishAt time; YouTube makes them public then.
 """
 import json
@@ -29,13 +29,36 @@ LONG_SIZE = (1920, 1080)
 SHORT_SIZE = (1080, 1920)
 SCOPES = ["https://www.googleapis.com/auth/youtube.upload"]
 
-# Ten connected episodes are spread across the seven daily runs.
-SERIES_EPISODES = {
-    0: [1, 2], 1: [3, 4], 2: [5, 6], 3: [7], 4: [8], 5: [9], 6: [10]
-}
-PUBLISH_SLOTS = [
-    ("long", 10), ("short", 12), ("long", 13),
-    ("short", 17), ("long", 18), ("short", 20),
+# A 14-episode connected story arc runs Monday-Sunday, two Shorts per day.
+SERIES_EPISODES = {day: [day * 2 + 1, day * 2 + 2] for day in range(7)}
+PUBLISH_SLOTS = [("long", 10), ("short", 14), ("short", 18)]
+WEEKLY_THEMES = [
+    "Roanoke and the evidence behind the lost colony",
+    "Overlooked turning points of the American Revolution",
+    "Civil War spies, escape networks, and hidden operations",
+    "Forgotten disasters that reshaped American cities",
+    "Prohibition-era crime and documented investigations",
+    "Indigenous history behind famous American landmarks",
+    "The Gold Rush: frauds, disasters, and lost settlements",
+    "Cold War secrets documented in declassified records",
+    "The Underground Railroad and verified resistance networks",
+    "American shipwrecks, lighthouses, and maritime mysteries",
+    "The Salem witch trials: records, accusations, and aftermath",
+    "The Manhattan Project: people, places, and documented secrets",
+    "Forgotten stories of the Great Depression",
+    "The history of American labor strikes and deadly conflicts",
+    "Women whose documented actions changed American history",
+    "The real history of the Donner Party and western migration",
+    "The 1918 influenza pandemic in American communities",
+    "The history of America's forgotten forts and frontier posts",
+    "The early FBI and famous documented investigations",
+    "The Japanese American incarceration: records and personal stories",
+    "The 1911 Triangle fire and the reforms that followed",
+    "American expeditions that disappeared or failed",
+    "The history of America's infamous outlaw legends",
+    "The 1906 San Francisco earthquake and its hidden stories",
+    "The 1960s space race beyond the moon landing",
+    "The history of America's ghost towns and abandoned settlements",
 ]
 
 
@@ -44,54 +67,54 @@ def generate_daily_package():
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY GitHub Secret is missing.")
     client = genai.Client(api_key=api_key)
-    weekday = datetime.now(ET).weekday()
+    now_et = datetime.now(ET)
+    weekday = now_et.weekday()
     episode_numbers = SERIES_EPISODES[weekday]
-    standalone_count = 3 - len(episode_numbers)
+    iso_year, iso_week, _ = now_et.isocalendar()
+    weekly_theme = WEEKLY_THEMES[(iso_week - 1) % len(WEEKLY_THEMES)]
+    week_key = f"{iso_year}-W{iso_week:02d}"
     episode_list = ", ".join(str(n) for n in episode_numbers)
     prompt = f"""
-Create today's original content package for the English-language YouTube channel Mystery Ledger.
-Audience: United States. Niche: documented American history, overlooked historical events,
-evidence-based historical mysteries. Tone: cinematic, intelligent, suspenseful, accurate.
-Today's connected-series episode numbers: {episode_list}.
-Create exactly THREE DIFFERENT long-form videos and THREE Shorts total.
+Create today's content package for Mystery Ledger, an English-language channel for US viewers.
+Niche: documented American history, overlooked events, and evidence-based historical mysteries.
+Tone: cinematic, intelligent, suspenseful, high-retention, and historically accurate.
+
+WEEKLY SERIES LOCK:
+- ISO week: {week_key}
+- One connected theme for the entire week: {weekly_theme}
+- Today's episodes: {episode_list}
+- Exactly 14 episodes run in order across Monday-Sunday, two per day.
+- Each Short MUST present TWO distinct but closely related documented historical stories.
+- Episode 1 introduces the theme; episodes 2-13 add fresh cases and evidence; episode 14 concludes
+  with an evidence-weighted explanation. Do not invent certainty or repeat previous episodes.
+
+Create exactly ONE long-form video and TWO Shorts.
 
 LONG-FORM:
-- Exactly 3 videos, each designed for 8–12 minutes of natural English narration.
-- Each video has exactly 18 scenes, each 65–85 spoken words, plus 18 scene-matched visual_queries.
-- Each is a distinct real American historical story, not a variation of another story.
-- Each has title under 90 characters, a 2–4 sentence factual description, and at least 3 credible
-  source names or URLs to verify. Include a compelling cold open, clear narrative arc, evidence,
-  context, and a satisfying evidence-led conclusion.
+- Exactly 1 video, designed for 8-12 minutes of natural English narration.
+- Exactly 18 scenes, each 65-85 spoken words, plus 18 scene-matched visual_queries.
+- Cover a distinct story related to this week's theme, not a recap of today's Shorts.
+- Strong cold open, narrative arc, context, evidence, and satisfying factual conclusion.
+- Title under 90 characters; description 2-4 factual sentences; at least 3 credible sources.
 
-CONNECTED SHORTS SERIES:
-- Create exactly {len(episode_numbers)} episodes, numbered {episode_list}, for one coherent
-  10-part series about the documented historical mystery of the Roanoke colony.
-- Series progression: 1 context and timeline; 2 the colony's last known records; 3 the word CROATOAN;
-  4 relations with Indigenous communities and colonial context; 5 supply and resupply evidence;
-  6 archaeological clues and their limits; 7 competing explanations; 8 what primary sources say;
-  9 what remains unproven; 10 evidence-weighted conclusion.
-- Do not repeat prior episode beats. Make each episode understandable on its own but reward watching
-  the series in order. Never present a disputed theory as fact.
-- Each episode has exactly 6 narration scenes, each 8–18 spoken words, and 6 visual_queries.
-- Include episode number in title and description. Include at least 2 credible sources to verify.
+SHORTS:
+- Exactly 2 episodes, numbered {episode_list}, from this week's 14-part series.
+- Each Short tells TWO distinct historical stories connected to the weekly theme.
+- Exactly 6 narration scenes (8-18 spoken words each) and 6 visual_queries.
+- Structure: scene 1 hook; scenes 2-3 story A; scenes 4-5 story B; scene 6 explains the connection.
+- Include episode number and consistent series identifier in title/description.
+- At least 2 credible sources per Short. Each episode must stand alone and reward sequential viewing.
 
-STANDALONE SHORTS:
-- Create exactly {standalone_count} independent Shorts about different documented American history
-  stories, not Roanoke and not duplicating the long-form stories.
-- Each has exactly 6 scenes (8–18 spoken words each), 6 scene-matched visual_queries, a strong hook,
-  escalating clues, factual payoff, title under 70 characters, concise description and 2 sources.
-
-FACTUALITY AND ORIGINALITY:
-Use only documented people, events, dates and evidence. No invented quotes, fake documents,
-unsupported conspiracies, fabricated citations or sensational accusations. Signal uncertainty where
-historians disagree. Each video must have its own narrative structure and original narration.
-Do not claim that sources were independently checked. Do not pad with repeated summaries or generic
-calls to action. Avoid reused wording across videos.
+FACTUALITY:
+Use only documented people, events, dates, and evidence. No invented quotations, fake documents,
+unsupported conspiracies, fabricated citations, or sensational accusations. Signal uncertainty.
+Do not claim sources were independently checked. Avoid repeated wording.
 Return ONLY valid JSON with this exact shape:
 {{
+ "weekly_theme":"{weekly_theme}",
+ "week_key":"{week_key}",
  "long_forms":[{{"title":"","description":"","scenes":[],"visual_queries":[],"sources_to_verify":[]}}],
- "series_episodes":[{{"episode_number":1,"title":"","description":"","scenes":[],"visual_queries":[],"sources_to_verify":[]}}],
- "standalone_shorts":[{{"title":"","description":"","scenes":[],"visual_queries":[],"sources_to_verify":[]}}]
+ "series_episodes":[{{"episode_number":1,"title":"","description":"","scenes":[],"visual_queries":[],"sources_to_verify":[]}}]
 }}
 """
     # Try the configured primary model, then lighter/alternate supported models.
@@ -119,18 +142,20 @@ Return ONLY valid JSON with this exact shape:
                 if not response.text:
                     raise ValueError("Gemini returned an empty response.")
                 data = json.loads(response.text)
-                if len(data["long_forms"]) != 3:
-                    raise ValueError("Expected exactly three long-form scripts.")
+                if len(data["long_forms"]) != 1:
+                    raise ValueError("Expected exactly one long-form script.")
                 if len(data["series_episodes"]) != len(episode_numbers):
                     raise ValueError("Incorrect number of connected-series episodes.")
-                if len(data["standalone_shorts"]) != standalone_count:
-                    raise ValueError("Incorrect number of standalone Shorts.")
+                if data.get("week_key") != week_key or data.get("weekly_theme") != weekly_theme:
+                    raise ValueError("Generated package does not match this week's locked theme.")
                 for item in data["long_forms"]:
                     if len(item["scenes"]) != 18 or len(item["visual_queries"]) != 18:
-                        raise ValueError("Each long-form needs 18 scenes and visual queries.")
-                for item in data["series_episodes"] + data["standalone_shorts"]:
+                        raise ValueError("Long-form needs 18 scenes and visual queries.")
+                for item in data["series_episodes"]:
                     if len(item["scenes"]) != 6 or len(item["visual_queries"]) != 6:
                         raise ValueError("Each Short needs six scenes and visual queries.")
+                    if len(item.get("sources_to_verify", [])) < 2:
+                        raise ValueError("Each Short needs at least two sources.")
                 actual_eps = sorted(x["episode_number"] for x in data["series_episodes"])
                 if actual_eps != sorted(episode_numbers):
                     raise ValueError("Series episode numbers do not match today's schedule.")
@@ -263,37 +288,49 @@ def main():
     run_folder.mkdir(parents=True, exist_ok=True)
     (run_folder / "content-package.json").write_text(json.dumps(package, indent=2), encoding="utf-8")
 
-    shorts = package["series_episodes"] + package["standalone_shorts"]
-    shorts.sort(key=lambda x: (0, x["episode_number"]) if "episode_number" in x else (1, x["title"]))
-    if len(package["long_forms"]) != 3 or len(shorts) != 3:
-        raise RuntimeError("Daily package must contain exactly three long videos and three Shorts.")
-    items = [
-        ("long", package["long_forms"][0]),
-        ("short", shorts[0]),
-        ("long", package["long_forms"][1]),
-        ("short", shorts[1]),
-        ("long", package["long_forms"][2]),
-        ("short", shorts[2]),
-    ]
+    shorts = sorted(package["series_episodes"], key=lambda x: x["episode_number"])
+    if len(package["long_forms"]) != 1 or len(shorts) != 2:
+        raise RuntimeError("Daily package must contain one long video and two Shorts.")
+    items = [("long", package["long_forms"][0]), ("short", shorts[0]), ("short", shorts[1])]
+
+    # Compute slots once, avoiding time drift during lengthy rendering.
+    now_et = datetime.now(ET)
+    schedule = []
+    for kind, hour in PUBLISH_SLOTS:
+        publish_at = now_et.replace(hour=hour, minute=0, second=0, microsecond=0)
+        if publish_at <= now_et + timedelta(minutes=30):
+            publish_at += timedelta(days=1)
+        schedule.append(publish_at)
 
     uploads = []
-    for (kind, hour), (item_kind, item) in zip(PUBLISH_SLOTS, items):
-        if kind != item_kind:
-            raise RuntimeError("Internal publishing slot/type mismatch.")
-        folder_name = f"{kind}-{len([x for x in uploads if x['kind'] == kind]) + 1}"
-        video_path = render_motion_video(item, run_folder / folder_name, kind == "short")
-        current_et = datetime.now(ET)
-        publish_at = current_et.replace(hour=hour, minute=0, second=0, microsecond=0)
-        if publish_at <= current_et + timedelta(minutes=30):
-            publish_at += timedelta(days=1)
-        result = upload_scheduled(video_path, item, kind == "short", publish_at)
-        result["kind"] = kind
+    upload_limit_hit = False
+    for index, ((kind, item), publish_at) in enumerate(zip(items, schedule), 1):
+        video_path = render_motion_video(item, run_folder / f"{kind}-{index}", kind == "short")
+        result = {"kind": kind, "title": item["title"], "video_file": str(video_path)}
+        if upload_limit_hit:
+            result["upload_status"] = "not_attempted_due_to_youtube_daily_limit"
+        else:
+            try:
+                uploaded = upload_scheduled(video_path, item, kind == "short", publish_at)
+                result.update(uploaded)
+                result["upload_status"] = "scheduled"
+            except Exception as exc:
+                message = str(exc)
+                result["upload_status"] = "failed"
+                result["error"] = message[:1500]
+                if "uploadLimitExceeded" in message or "exceeded the number of videos" in message:
+                    result["upload_status"] = "blocked_by_youtube_daily_upload_limit"
+                    upload_limit_hit = True
+                    print("YouTube upload limit reached; remaining videos will be rendered but not uploaded.")
+                else:
+                    print(f"Upload failed for {item['title']}: {message}")
         uploads.append(result)
-        print(f"Scheduled {kind}: {result['title']} -> {result['scheduled_publish_et']}")
+        # Persist each result immediately so successful video IDs are not lost.
+        (run_folder / "UPLOAD-RESULTS.json").write_text(json.dumps(uploads, indent=2), encoding="utf-8")
 
-    (run_folder / "UPLOAD-RESULTS.json").write_text(json.dumps(uploads, indent=2), encoding="utf-8")
-    print("Daily batch complete: three long-form videos and three Shorts scheduled.")
-    print("Review factual claims and image licensing in the artifact; scheduled uploads are not public until publishAt.")
+    scheduled_count = sum(1 for item in uploads if item.get("upload_status") == "scheduled")
+    print(f"Daily batch complete: {len(items)} rendered; {scheduled_count} scheduled.")
+    print("Verify facts and image licenses before publication. Scheduled uploads remain private until publishAt.")
 
 
 if __name__ == "__main__":

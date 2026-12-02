@@ -184,8 +184,16 @@ def build_scene(query, index, total, is_short=False):
     world.node_tree.nodes["Background"].inputs[1].default_value = 0.45
 
     scene = bpy.context.scene
-    scene.render.engine = "BLENDER_EEVEE"
-    scene.eevee.taa_render_samples = 16
+    available_engines = {
+        item.identifier
+        for item in bpy.types.RenderSettings.bl_rna.properties["engine"].enum_items
+    }
+    scene.render.engine = (
+        "BLENDER_EEVEE" if "BLENDER_EEVEE" in available_engines
+        else "BLENDER_EEVEE_NEXT"
+    )
+    if hasattr(scene, "eevee"):
+        scene.eevee.taa_render_samples = 16
     scene.render.resolution_x = 720 if is_short else 1280
     scene.render.resolution_y = 1280 if is_short else 720
     scene.render.resolution_percentage = 100

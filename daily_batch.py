@@ -175,6 +175,21 @@ Return ONLY valid JSON with this exact shape:
                     time.sleep(delay)
                 else:
                     print(f"{model_name} unavailable after 3 attempts; trying next model.")
+            except (ValueError, KeyError, TypeError) as exc:
+                last_error = exc
+                print(
+                    f"{model_name} returned invalid JSON/content structure: {exc}. "
+                    "Retrying generation with stricter scene-count instructions."
+                )
+                prompt += (
+                    "\\n\\nCRITICAL CORRECTION FOR THIS RETRY: Your previous response failed "
+                    f"validation with: {exc}. Return valid JSON only. Include exactly one long_forms "
+                    "item with 18 scenes and 18 visual_queries, and exactly two series_episodes "
+                    "items, each with exactly 6 scenes, 6 visual_queries, and at least 2 sources. "
+                    "Do not omit, merge, or add scenes. Each scene must be a separate array element."
+                )
+                if attempt == 3:
+                    print(f"{model_name} produced invalid content after 3 attempts; trying next model.")
 
     raise RuntimeError(
         "All configured Gemini models failed after retries. "

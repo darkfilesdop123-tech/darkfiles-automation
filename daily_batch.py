@@ -232,7 +232,7 @@ def render_motion_video(item, folder, is_short):
         segments.append(segment)
 
     concat = folder / "concat.txt"
-    concat.write_text("".join(f"file '{p.resolve()}'\\n" for p in segments), encoding="utf-8")
+    concat.write_text("".join(f"file '{p.resolve()}'\n" for p in segments), encoding="utf-8")
     output = folder / "video.mp4"
     run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat),
@@ -243,15 +243,15 @@ def render_motion_video(item, folder, is_short):
     (folder / "IMAGE-CREDITS.json").write_text("[]", encoding="utf-8")
     (folder / "VISUAL-RENDER-INFO.txt").write_text(
         "Visuals: procedural 3D historical dioramas rendered with Blender. "
-        "These are illustrative reconstructions, not archival footage or photoreal scans.\\n"
-        "Review historical accuracy and visual interpretation before publication.\\n",
+        "These are illustrative reconstructions, not archival footage or photoreal scans.\n"
+        "Review historical accuracy and visual interpretation before publication.\n",
         encoding="utf-8",
     )
     (folder / "UPLOAD-INFO.txt").write_text(
-        f"TITLE: {item['title']}\\n\\nDESCRIPTION:\\n{item['description']}\\n\\n"
-        "SOURCES TO VERIFY:\\n" +
-        "\\n".join(f"- {s}" for s in item.get("sources_to_verify", [])) +
-        "\\n\\nFact-check claims and review illustrative 3D reconstructions before publication.\\n",
+        f"TITLE: {item['title']}\n\nDESCRIPTION:\n{item['description']}\n\n"
+        "SOURCES TO VERIFY:\n" +
+        "\n".join(f"- {s}" for s in item.get("sources_to_verify", [])) +
+        "\n\nFact-check claims and review illustrative 3D reconstructions before publication.\n",
         encoding="utf-8",
     )
     return output

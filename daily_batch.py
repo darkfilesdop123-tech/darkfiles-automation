@@ -184,28 +184,42 @@ Return ONLY valid JSON with this exact shape:
 
 
 def render_motion_video(item, folder, is_short):
-    """Render scene-matched archival visuals with slow 2.5D camera movement."""
-    from PIL import Image, ImageDraw, ImageFont, ImageEnhance, ImageFilter
-    from content_pipeline import font, wrap
+    """Render a true 3D Blender diorama for every scene, then add narration and motion."""
+    from content_pipeline import make_frame
 
     size = SHORT_SIZE if is_short else LONG_SIZE
     folder.mkdir(parents=True, exist_ok=True)
-    segments, credits, seen = [], [], set()
-    for index, (narration, query) in enumerate(zip(item["scenes"], item["visual_queries"]), 1):
+    jobs = [
+        {"index": i, "query": query, "is_short": is_short}
+        for i, query in enumerate(item["visual_queries"], 1)
+    ]
+    jobs_file = folder / "blender-jobs.json"
+    jobs_file.write_text(json.dumps(jobs, indent=2), encoding="utf-8")
+    render_dir = folder / "blender-renders"
+    render_dir.mkdir(parents=True, exist_ok=True)
+
+    blender = os.environ.get("BLENDER_BIN", "blender")
+    script = Path(__file__).with_name("blender_scene.py")
+    print(f"Rendering {len(jobs)} genuine 3D scene(s) with Blender for {item['title']}")
+    subprocess.run(
+        [blender, "-b", "-t", "2", "--python", str(script), "--",
+         str(jobs_file), str(render_dir)],
+        check=True,
+    )
+
+    segments, credits = [], []
+    for index, narration in enumerate(item["scenes"], 1):
         audio = folder / f"audio-{index:02d}.mp3"
         gTTS(text=narration, lang="en", tld="com").save(str(audio))
-        source = folder / f"source-{index:02d}.jpg"
-        credit = commons_image(query, source, seen)
-        photo = source if credit else None
-        if credit:
-            seen.add(credit["title"])
-            credits.append({"scene": index, **credit})
+        rendered = render_dir / f"scene-{index:02d}.png"
+        if not rendered.exists():
+            raise RuntimeError(f"Blender did not produce expected 3D render: {rendered}")
         frame = folder / f"scene-{index:02d}.jpg"
-        make_frame(photo, narration, index, len(item["scenes"]), frame, size, is_short)
+        make_frame(rendered, narration, index, len(item["scenes"]), frame, size, is_short)
         segment = folder / f"segment-{index:02d}.mp4"
         w, h = size
         vf = (
-            f"zoompan=z='min(zoom+0.00022,1.08)':"
+            f"zoompan=z='min(zoom+0.00018,1.06)':"
             f"x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':"
             f"d=1:s={w}x{h}:fps=30,format=yuv420p"
         )
@@ -216,8 +230,9 @@ def render_motion_video(item, folder, is_short):
             "-movflags", "+faststart", str(segment),
         ])
         segments.append(segment)
+
     concat = folder / "concat.txt"
-    concat.write_text("".join(f"file '{p.resolve()}'\n" for p in segments), encoding="utf-8")
+    concat.write_text("".join(f"file '{p.resolve()}'\\n" for p in segments), encoding="utf-8")
     output = folder / "video.mp4"
     run([
         "ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat),
@@ -225,12 +240,18 @@ def render_motion_video(item, folder, is_short):
         "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p",
         "-movflags", "+faststart", str(output),
     ])
-    (folder / "IMAGE-CREDITS.json").write_text(json.dumps(credits, indent=2), encoding="utf-8")
+    (folder / "IMAGE-CREDITS.json").write_text("[]", encoding="utf-8")
+    (folder / "VISUAL-RENDER-INFO.txt").write_text(
+        "Visuals: procedural 3D historical dioramas rendered with Blender. "
+        "These are illustrative reconstructions, not archival footage or photoreal scans.\\n"
+        "Review historical accuracy and visual interpretation before publication.\\n",
+        encoding="utf-8",
+    )
     (folder / "UPLOAD-INFO.txt").write_text(
-        f"TITLE: {item['title']}\n\nDESCRIPTION:\n{item['description']}\n\n"
-        "SOURCES TO VERIFY:\n" +
-        "\n".join(f"- {s}" for s in item.get("sources_to_verify", [])) +
-        "\n\nFact-check claims and verify every image license before publication.\n",
+        f"TITLE: {item['title']}\\n\\nDESCRIPTION:\\n{item['description']}\\n\\n"
+        "SOURCES TO VERIFY:\\n" +
+        "\\n".join(f"- {s}" for s in item.get("sources_to_verify", [])) +
+        "\\n\\nFact-check claims and review illustrative 3D reconstructions before publication.\\n",
         encoding="utf-8",
     )
     return output

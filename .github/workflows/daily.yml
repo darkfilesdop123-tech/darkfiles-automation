@@ -25,7 +25,8 @@ jobs:
       - name: Install FFmpeg and Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg blender
+          sudo apt-get install -y ffmpeg blender libegl1 libgl1 libgles2 libxrender1 libxfixes3 libxi6 libxkbcommon0 libsm6
+          blender --version
 
       - name: Install Python packages
         run: pip install -r requirements.txt

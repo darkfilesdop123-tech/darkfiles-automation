@@ -69,7 +69,7 @@ def tree(x, y, trunk, leaf):
         cone("Tree crown", (x, y, z), r, 0.04, 1.0, leaf)
 
 
-def build_scene(query, index, total):
+def build_scene(query, index, total, is_short=False):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.object.delete(use_global=False)
     for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials, bpy.data.cameras, bpy.data.lights):
@@ -186,8 +186,8 @@ def build_scene(query, index, total):
     scene = bpy.context.scene
     scene.render.engine = "BLENDER_EEVEE"
     scene.eevee.taa_render_samples = 16
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 720
+    scene.render.resolution_x = 720 if is_short else 1280
+    scene.render.resolution_y = 1280 if is_short else 720
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
     scene.view_settings.view_transform = "Standard"
@@ -203,4 +203,4 @@ if __name__ == "__main__":
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     jobs = json.loads(jobs_path.read_text(encoding="utf-8"))
     for job in jobs:
-        build_scene(job["query"], job["index"], len(jobs))
+        build_scene(job["query"], job["index"], len(jobs), job.get("is_short", False))

@@ -272,15 +272,31 @@ def render_motion_video(item, folder, is_short):
     return output
 
 
-def upload_scheduled(video_path, item, is_short, publish_at):
+def get_youtube_credentials():
+    """Validate/refresh OAuth before spending time generating and rendering videos."""
     token_raw = os.environ.get("YOUTUBE_TOKEN_JSON")
     if not token_raw:
-        raise RuntimeError("YOUTUBE_TOKEN_JSON GitHub Secret is missing.")
-    credentials = Credentials.from_authorized_user_info(json.loads(token_raw), SCOPES)
-    if credentials.expired and credentials.refresh_token:
-        credentials.refresh(Request())
-    if not credentials.valid:
-        raise RuntimeError("YouTube OAuth credentials are invalid or expired.")
+        raise RuntimeError("YOUTUBE_TOKEN_JSON GitHub Secret is missing. Re-authorize YouTube and update this secret.")
+    try:
+        credentials = Credentials.from_authorized_user_info(json.loads(token_raw), SCOPES)
+        if credentials.expired and credentials.refresh_token:
+            credentials.refresh(Request())
+        if not credentials.valid:
+            raise RuntimeError("YouTube OAuth credentials are invalid or expired.")
+        return credentials
+    except Exception as exc:
+        message = str(exc)
+        if "invalid_grant" in message or "Token has been expired or revoked" in message:
+            raise RuntimeError(
+                "YOUTUBE_TOKEN_JSON is REVOKED/EXPIRED (Google invalid_grant). "
+                "Re-authorize the YouTube channel and replace the GitHub Actions secret "
+                "YOUTUBE_TOKEN_JSON with the newly generated full token JSON. "
+                "No videos were rendered or uploaded in this run."
+            ) from exc
+        raise RuntimeError(f"Could not validate YOUTUBE_TOKEN_JSON: {message}") from exc
+
+
+def upload_scheduled(video_path, item, is_short, publish_at, credentials):
     youtube = build("youtube", "v3", credentials=credentials, cache_discovery=False)
     description = item["description"] + "\n\n#MysteryLedger" + (" #Shorts" if is_short else "")
     tags = ["Mystery Ledger", "American history", "history", "historical mystery"]
@@ -318,6 +334,9 @@ def upload_scheduled(video_path, item, is_short, publish_at):
 
 
 def main():
+    # Fail before Gemini/Blender work if YouTube OAuth is broken.
+    youtube_credentials = get_youtube_credentials()
+    print("YouTube OAuth credentials validated successfully.")
     package = generate_daily_package()
     now_et = datetime.now(ET)
     run_folder = ROOT / now_et.strftime("%Y%m%d-%H%M%S")
@@ -347,7 +366,7 @@ def main():
             result["upload_status"] = "not_attempted_due_to_youtube_daily_limit"
         else:
             try:
-                uploaded = upload_scheduled(video_path, item, kind == "short", publish_at)
+                uploaded = upload_scheduled(video_path, item, kind == "short", publish_at, youtube_credentials)
                 result.update(uploaded)
                 result["upload_status"] = "scheduled"
             except Exception as exc:

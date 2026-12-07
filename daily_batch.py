@@ -348,19 +348,17 @@ def main():
         raise RuntimeError("Daily package must contain one long video and two Shorts.")
     items = [("long", package["long_forms"][0]), ("short", shorts[0]), ("short", shorts[1])]
 
-    # Compute slots once, avoiding time drift during lengthy rendering.
-    now_et = datetime.now(ET)
-    schedule = []
-    for kind, hour in PUBLISH_SLOTS:
-        publish_at = now_et.replace(hour=hour, minute=0, second=0, microsecond=0)
-        if publish_at <= now_et + timedelta(minutes=30):
-            publish_at += timedelta(days=1)
-        schedule.append(publish_at)
-
     uploads = []
     upload_limit_hit = False
-    for index, ((kind, item), publish_at) in enumerate(zip(items, schedule), 1):
+    for index, (kind, item) in enumerate(items, 1):
         video_path = render_motion_video(item, run_folder / f"{kind}-{index}", kind == "short")
+        # Rendering can take hours. Choose a future slot only after this file is ready,
+        # so publishAt is never stale by the time the upload reaches YouTube.
+        slot_hour = PUBLISH_SLOTS[index - 1][1]
+        now_et = datetime.now(ET)
+        publish_at = now_et.replace(hour=slot_hour, minute=0, second=0, microsecond=0)
+        if publish_at <= now_et + timedelta(minutes=30):
+            publish_at += timedelta(days=1)
         result = {"kind": kind, "title": item["title"], "video_file": str(video_path)}
         if upload_limit_hit:
             result["upload_status"] = "not_attempted_due_to_youtube_daily_limit"
